@@ -1,0 +1,14 @@
+# Installed again with "npm install"
+node_modules/
+
+# Passwords and private settings: never upload
+.env
+.env.*
+!.env.example
+
+# Only for this computer
+.claude/
+before-redesign/
+*.log
+Thumbs.db
+.DS_Store
