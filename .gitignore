@@ -6,6 +6,10 @@ node_modules/
 .env.*
 !.env.example
 
+# Copies of the records, even though they are encrypted
+backups/
+*.backup
+
 # Only for this computer
 .claude/
 before-redesign/

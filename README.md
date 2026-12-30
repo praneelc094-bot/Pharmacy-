@@ -62,10 +62,18 @@ Use hosting that runs Node 22.13 or newer. Enter the values from `.env.example` 
 
 Before real shops use it:
 
-- **Backups:** Supabase's free plan does not include automatic backups. Use a paid plan, or export the database regularly.
+- **Backups:** set up the daily backup below before real records go in.
 - **Pausing:** free projects are paused after about a week without use, and the whole site stops until you resume it.
 - **Size:** the free plan has a database size limit (500 MB when this was written).
 
-## Not checked
+## Backups
 
-The rules here follow general reading of the Drugs Rules and news reports about the UP FSDA order of October 2026. Confirm them with a drug inspector: whether exact quantities must be shown, and whether these digital registers are accepted in place of bound ones.
+`npm run backup` makes one encrypted copy of everything except open sign-ins, reads it back and checks it. It needs `DATABASE_URL` and `BACKUP_KEY` (20 characters or more). **If BACKUP_KEY is lost, the backups can never be opened**, so keep it in a password manager.
+
+Every night, without your PC: make a **private** GitHub repository, add `docs/daily-backup.yml` to it as `.github/workflows/daily-backup.yml`, and add the secrets `DATABASE_URL` and `BACKUP_KEY` under Settings > Secrets and variables > Actions. Never use the public code repository for this. Each copy is kept for 90 days, under Actions.
+
+To restore: make a new, empty Supabase project, run the files in `supabase/migrations` there in order, put its address in `.env`, then `npm run restore -- path/to/file.backup`. It refuses a database that already has records.
+
+## Rules
+
+What the FSDA order and Rule 65 ask for, what is still unconfirmed, and a letter to the drug inspector are in [docs/RULES.md](docs/RULES.md).

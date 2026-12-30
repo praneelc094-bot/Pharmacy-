@@ -1,0 +1,33 @@
+# Belongs in a PRIVATE GitHub repository, at .github/workflows/daily-backup.yml
+# It makes one encrypted copy of the database each night and keeps every copy for 90 days.
+# That repository needs two secrets: DATABASE_URL and BACKUP_KEY.
+name: Daily backup
+on:
+  schedule:
+    - cron: '30 20 * * *' # 2:00 at night in India
+  workflow_dispatch: # the "Run workflow" button
+permissions: {}
+concurrency: backup
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: praneelc094-bot/Pharmacy-
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci --omit=dev --ignore-scripts
+      - run: node scripts/backup.js backups
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          BACKUP_KEY: ${{ secrets.BACKUP_KEY }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pharmacy-backup
+          path: backups/*.backup
+          if-no-files-found: error
+          retention-days: 90

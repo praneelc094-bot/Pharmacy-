@@ -9,6 +9,7 @@ import { checkTable, parseCsv } from '../src/import.js';
 import { untranslated, tr, Msg, inLanguage } from '../src/lang.js';
 import HI from '../src/hi.js';
 import { DISTRICTS, districtsFor } from '../src/districts.js';
+import { collect, seal, open, putBack, TABLES } from '../src/backup.js';
 import { newPassword, newLoginId } from '../src/check.js';
 
 let db, srv, base;
@@ -295,6 +296,24 @@ test('a new login must be a real-looking email or mobile number', async () => {
   for (const v of ['12345', '1234567890', '90000000061']) await assert.rejects(newLoginId(v, yes), /10 digits/, v);
   await assert.rejects(newLoginId('ravi', yes), /email address or/);
   await assert.rejects(newLoginId('ravi@nomail.test', async () => false), /does not receive email/);
+});
+test('a backup opens only with its key and restores everything', async () => {
+  const key = 'a-long-test-key-for-backups', photo = Buffer.from([0, 255, 137, 80, 10, 13]);
+  await db.run("INSERT INTO photos(name,store_id,mime,data) VALUES('t.png',1,'image/png',?)", photo);
+  const data = await collect(db), file = seal(data, key), other = await tempDb();
+  assert.ok(data.tables.movements.length > 3 && data.tables.audit.length > 3);
+  assert.ok(!file.includes('Store One') && !('sessions' in data.tables));
+  assert.throws(() => open(file, 'another-long-key-altogether'), /BACKUP_KEY is wrong/); assert.throws(() => seal(data, 'short'), /at least 20/);
+  const broken = Buffer.from(file); broken[broken.length - 3] ^= 1; assert.throws(() => open(broken, key), /damaged/);
+  await putBack(other, open(file, key));
+  assert.deepEqual((await collect(other)).tables, data.tables);
+  assert.deepEqual(Buffer.from((await other.get("SELECT data FROM photos WHERE name='t.png'")).data), photo);
+  const max = (await db.get('SELECT MAX(id) n FROM stores')).n;
+  assert.equal(await other.insert("INSERT INTO stores(slug,name) VALUES('after','After')"), max + 1, 'new records continue the numbering');
+  await assert.rejects(other.run('DELETE FROM movements'), /cannot be changed/, 'the log is still permanent');
+  await assert.rejects(putBack(db, data), /not empty/, 'live records are never overwritten');
+  for (const t of TABLES) assert.ok(t in data.tables);
+  await other.close();
 });
 test('small helpers', () => {
   assert.equal(expiry('31/08/2027'), '2027-08'); assert.equal(expiry('8/27'), '2027-08'); assert.equal(expiry('AUG 2027'), '2027-08'); assert.equal(expiry(new Date('2027-08-01')), '2027-08'); assert.throws(() => expiry('13/27'));
